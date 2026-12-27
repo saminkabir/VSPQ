@@ -1,0 +1,30 @@
+# macOS and editors
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*~
+
+# builds
+/faiss/build*/
+*.o
+*.a
+*.so
+*.dylib
+*.dSYM/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+
+# datasets and saved indexes
+*.fvecs
+*.ivecs
+*.bvecs
+*.hdf5
+*.npy
+*.index
+# part of Faiss
+!/faiss/benchs/e_means/**/*.npy
