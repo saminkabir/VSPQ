@@ -118,8 +118,18 @@ struct VariableSubspaceQuantizer : Quantizer {
 
     /** Look-up table for one query, size M * ksub. For any code, the sum of
      * the M entries is the squared L2 distance between x and the decoded
-     * vector. All entries are >= 0. */
-    void compute_distance_table(const float* x, float* dis_table) const;
+     * vector. All entries are >= 0.
+     *
+     * @param transposed_centroids  output of get_transposed_centroids(), to
+     *                              not recompute it for each query */
+    void compute_distance_table(
+            const float* x,
+            float* dis_table,
+            const float* transposed_centroids = nullptr) const;
+
+    /// Centroids in the layout of the SIMD kernels: component j of centroid i
+    /// of subspace m is at ksub * (subspace_offsets[m] + j) + i
+    std::vector<float> get_transposed_centroids() const;
 
     /// Same for the inner product. The entries can have any sign.
     void compute_inner_prod_table(const float* x, float* dis_table) const;

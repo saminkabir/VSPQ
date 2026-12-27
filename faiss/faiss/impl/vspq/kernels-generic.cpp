@@ -7,6 +7,11 @@
 
 #include <faiss/impl/vspq/kernels.h>
 
+#include <algorithm>
+#include <limits>
+
+#include <faiss/impl/FaissAssert.h>
+
 namespace faiss::vspq_kernels {
 
 template <>
@@ -63,6 +68,69 @@ size_t filter<SIMDLevel::NONE>(
         n2 += d < threshold;
     }
     return n2;
+}
+
+template <>
+void l2_table<SIMDLevel::NONE>(
+        size_t w,
+        size_t K,
+        const float* x,
+        const float* ct,
+        float* dis) {
+    for (size_t i = 0; i < K; i++) {
+        dis[i] = 0;
+    }
+    for (size_t j = 0; j < w; j++) {
+        const float xj = x[j];
+        const float* c = ct + j * K;
+        for (size_t i = 0; i < K; i++) {
+            const float t = xj - c[i];
+            dis[i] += t * t;
+        }
+    }
+}
+
+template <>
+size_t nearest<SIMDLevel::NONE>(
+        size_t w,
+        size_t K,
+        const float* x,
+        const float* ct,
+        float* min_dis) {
+    constexpr size_t bs = 64;
+    float best = std::numeric_limits<float>::infinity();
+    size_t best_i = 0;
+    for (size_t i0 = 0; i0 < K; i0 += bs) {
+        const size_t n = std::min(bs, K - i0);
+        float dis[bs] = {};
+        for (size_t j = 0; j < w; j++) {
+            const float xj = x[j];
+            const float* c = ct + j * K + i0;
+            for (size_t i = 0; i < n; i++) {
+                const float t = xj - c[i];
+                dis[i] += t * t;
+            }
+        }
+        for (size_t i = 0; i < n; i++) {
+            if (dis[i] < best) {
+                best = dis[i];
+                best_i = i0 + i;
+            }
+        }
+    }
+    *min_dis = best;
+    return best_i;
+}
+
+template <>
+size_t bound_filter<SIMDLevel::NONE>(
+        size_t,
+        const uint8_t*,
+        size_t,
+        const uint8_t*,
+        uint16_t,
+        uint32_t*) {
+    FAISS_THROW_MSG("not implemented at this SIMD level");
 }
 
 } // namespace faiss::vspq_kernels

@@ -10,6 +10,9 @@
 #include <immintrin.h>
 
 #include <array>
+#include <limits>
+
+#include <faiss/impl/FaissAssert.h>
 
 namespace faiss::vspq_kernels {
 
@@ -126,6 +129,122 @@ size_t filter<SIMDLevel::AVX2>(
         n2 += d < threshold;
     }
     return n2;
+}
+
+template <>
+void l2_table<SIMDLevel::AVX2>(
+        size_t w,
+        size_t K,
+        const float* x,
+        const float* ct,
+        float* dis) {
+    size_t i = 0;
+    for (; i + 32 <= K; i += 32) {
+        __m256 d0 = _mm256_setzero_ps(), d1 = d0, d2 = d0, d3 = d0;
+        for (size_t j = 0; j < w; j++) {
+            const __m256 xj = _mm256_set1_ps(x[j]);
+            const float* c = ct + j * K + i;
+            __m256 t0 = _mm256_sub_ps(xj, _mm256_loadu_ps(c));
+            __m256 t1 = _mm256_sub_ps(xj, _mm256_loadu_ps(c + 8));
+            __m256 t2 = _mm256_sub_ps(xj, _mm256_loadu_ps(c + 16));
+            __m256 t3 = _mm256_sub_ps(xj, _mm256_loadu_ps(c + 24));
+            d0 = _mm256_fmadd_ps(t0, t0, d0);
+            d1 = _mm256_fmadd_ps(t1, t1, d1);
+            d2 = _mm256_fmadd_ps(t2, t2, d2);
+            d3 = _mm256_fmadd_ps(t3, t3, d3);
+        }
+        _mm256_storeu_ps(dis + i, d0);
+        _mm256_storeu_ps(dis + i + 8, d1);
+        _mm256_storeu_ps(dis + i + 16, d2);
+        _mm256_storeu_ps(dis + i + 24, d3);
+    }
+    for (; i < K; i++) {
+        float d = 0;
+        for (size_t j = 0; j < w; j++) {
+            const float t = x[j] - ct[j * K + i];
+            d += t * t;
+        }
+        dis[i] = d;
+    }
+}
+
+template <>
+size_t nearest<SIMDLevel::AVX2>(
+        size_t w,
+        size_t K,
+        const float* x,
+        const float* ct,
+        float* min_dis) {
+    float best = std::numeric_limits<float>::infinity();
+    size_t best_i = 0;
+    size_t i = 0;
+    if (K >= 32) {
+        // each lane keeps its own minimum
+        __m256 lane_min = _mm256_set1_ps(best);
+        __m256i lane_i = _mm256_setzero_si256();
+        __m256i ids = _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7);
+        const __m256i eight = _mm256_set1_epi32(8);
+        for (; i + 32 <= K; i += 32) {
+            __m256 d[4] = {
+                    _mm256_setzero_ps(),
+                    _mm256_setzero_ps(),
+                    _mm256_setzero_ps(),
+                    _mm256_setzero_ps()};
+            for (size_t j = 0; j < w; j++) {
+                const __m256 xj = _mm256_set1_ps(x[j]);
+                const float* c = ct + j * K + i;
+                __m256 t0 = _mm256_sub_ps(xj, _mm256_loadu_ps(c));
+                __m256 t1 = _mm256_sub_ps(xj, _mm256_loadu_ps(c + 8));
+                __m256 t2 = _mm256_sub_ps(xj, _mm256_loadu_ps(c + 16));
+                __m256 t3 = _mm256_sub_ps(xj, _mm256_loadu_ps(c + 24));
+                d[0] = _mm256_fmadd_ps(t0, t0, d[0]);
+                d[1] = _mm256_fmadd_ps(t1, t1, d[1]);
+                d[2] = _mm256_fmadd_ps(t2, t2, d[2]);
+                d[3] = _mm256_fmadd_ps(t3, t3, d[3]);
+            }
+            for (size_t l = 0; l < 4; l++) {
+                __m256 lt = _mm256_cmp_ps(d[l], lane_min, _CMP_LT_OQ);
+                lane_min = _mm256_blendv_ps(lane_min, d[l], lt);
+                lane_i = _mm256_blendv_epi8(
+                        lane_i, ids, _mm256_castps_si256(lt));
+                ids = _mm256_add_epi32(ids, eight);
+            }
+        }
+        alignas(32) float m[8];
+        alignas(32) uint32_t mi[8];
+        _mm256_store_ps(m, lane_min);
+        _mm256_store_si256(reinterpret_cast<__m256i*>(mi), lane_i);
+        for (size_t l = 0; l < 8; l++) {
+            if (m[l] < best || (m[l] == best && mi[l] < best_i)) {
+                best = m[l];
+                best_i = mi[l];
+            }
+        }
+    }
+    for (; i < K; i++) {
+        float d = 0;
+        for (size_t j = 0; j < w; j++) {
+            const float t = x[j] - ct[j * K + i];
+            d += t * t;
+        }
+        if (d < best) {
+            best = d;
+            best_i = i;
+        }
+    }
+    *min_dis = best;
+    return best_i;
+}
+
+template <>
+size_t bound_filter<SIMDLevel::AVX2>(
+        size_t,
+        const uint8_t*,
+        size_t,
+        const uint8_t*,
+        uint16_t,
+        uint32_t*) {
+    FAISS_THROW_MSG("not implemented at this SIMD level");
 }
 
 } // namespace faiss::vspq_kernels

@@ -43,6 +43,7 @@ set(FAISS_SIMD_AVX512_SRC
   impl/polysemous_training/avx512.cpp
   impl/scalar_quantizer/sq-avx512.cpp
   impl/binary_hamming/avx512.cpp
+  impl/vspq/kernels-avx512.cpp
   utils/simd_impl/distances_avx512.cpp
   utils/simd_impl/fp16_kernels_avx512.cpp
   utils/distances_fused/avx512.cpp

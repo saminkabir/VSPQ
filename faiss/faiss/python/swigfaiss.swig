@@ -729,6 +729,7 @@ void gpu_sync_all_devices()
 %include  <faiss/IndexPQFastScan.h>
 
 %ignore faiss::VariableSubspaceQuantizer::get_centroids;
+%ignore faiss::VariableSubspaceQuantizer::get_transposed_centroids;
 %ignore faiss::train_centered_pca;
 %ignore faiss::center_and_rotate;
 %include  <faiss/impl/VariableSubspaceQuantizer.h>

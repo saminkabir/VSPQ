@@ -22,6 +22,8 @@
 #include <faiss/impl/FaissAssert.h>
 #include <faiss/impl/FaissException.h>
 #include <faiss/impl/ProductQuantizer.h>
+#include <faiss/impl/simd_dispatch.h>
+#include <faiss/impl/vspq/kernels.h>
 #include <faiss/utils/distances.h>
 #include <faiss/utils/random.h>
 #include <faiss/utils/utils.h>
@@ -48,6 +50,46 @@ void parallel_tasks(size_t n, F f) {
     }
     omp_rethrow_if_exception(ex);
 }
+
+constexpr int kKernelLevels =
+        AVAILABLE_SIMD_LEVELS_AVX2_NEON | (1 << int(SIMDLevel::AVX512));
+
+/// ct[j * K + i] = c[i * w + j]
+void transpose_centroids(size_t w, size_t K, const float* c, float* ct) {
+    for (size_t i = 0; i < K; i++) {
+        for (size_t j = 0; j < w; j++) {
+            ct[j * K + i] = c[i * w + j];
+        }
+    }
+}
+
+/// Flat index whose 1-NN search is optimized for narrow vectors, it is used to
+/// speed up the k-means
+struct NarrowFlatIndex : IndexFlatL2 {
+    explicit NarrowFlatIndex(idx_t d_in) : IndexFlatL2(d_in) {}
+
+    void search(
+            idx_t n,
+            const float* x,
+            idx_t k,
+            float* distances,
+            idx_t* labels,
+            const SearchParameters* params = nullptr) const override {
+        if (k != 1 || params || ntotal == 0) {
+            IndexFlatL2::search(n, x, k, distances, labels, params);
+            return;
+        }
+        std::vector<float> ct(ntotal * d);
+        transpose_centroids(d, ntotal, get_xb(), ct.data());
+        with_selected_simd_levels<kKernelLevels>([&]<SIMDLevel SL>() {
+#pragma omp parallel for if (n > 1000)
+            for (int64_t i = 0; i < n; i++) {
+                labels[i] = vspq_kernels::nearest<SL>(
+                        d, ntotal, x + i * d, ct.data(), distances + i);
+            }
+        });
+    }
+};
 
 /// extract columns [j0, j0 + w) of rows [i0, i1)
 std::vector<float> extract_columns(
@@ -266,7 +308,7 @@ std::vector<float> VariableSubspaceQuantizer::estimate_costs(
         auto xt = extract_columns(yt.data(), d, 0, nt, i, w);
         auto xe = extract_columns(ye.data(), d, 0, ne, i, w);
         Clustering clus(w, ksub, cost_cp);
-        IndexFlatL2 index(w);
+        NarrowFlatIndex index(w);
         clus.train(nt, xt.data(), index);
         std::vector<float> dis(ne);
         std::vector<idx_t> assign(ne);
@@ -451,7 +493,7 @@ void VariableSubspaceQuantizer::train(size_t n, const float* x) {
         size_t w = subspace_dims[m];
         auto xsub = extract_columns(y.data(), d, 0, ns, subspace_offsets[m], w);
         Clustering clus(w, ksub, cp);
-        IndexFlatL2 index(w);
+        NarrowFlatIndex index(w);
         clus.train(ns, xsub.data(), index);
         memcpy(centroids.data() + ksub * subspace_offsets[m],
                clus.centroids.data(),
@@ -473,34 +515,45 @@ void VariableSubspaceQuantizer::project(size_t n, const float* x, float* y)
     }
 }
 
+std::vector<float> VariableSubspaceQuantizer::get_transposed_centroids() const {
+    std::vector<float> ct(centroids.size());
+    for (size_t m = 0; m < M; m++) {
+        transpose_centroids(
+                subspace_dims[m],
+                ksub,
+                get_centroids(m),
+                ct.data() + ksub * subspace_offsets[m]);
+    }
+    return ct;
+}
+
 void VariableSubspaceQuantizer::compute_codes(
         const float* x,
         uint8_t* codes,
         size_t n) const {
+    const std::vector<float> ct = get_transposed_centroids();
     const size_t bs = 4096;
     std::vector<float> y(std::min(n, bs) * d_retained);
     for (size_t i0 = 0; i0 < n; i0 += bs) {
         size_t i1 = std::min(n, i0 + bs);
         project(i1 - i0, x + i0 * d, y.data());
-#pragma omp parallel if (i1 - i0 > 1)
-        {
-            std::vector<float> tmp(ksub);
-#pragma omp for
+        with_selected_simd_levels<kKernelLevels>([&]<SIMDLevel SL>() {
+#pragma omp parallel for if (i1 - i0 > 1)
             for (int64_t i = i0; i < static_cast<int64_t>(i1); i++) {
                 const float* yi = &y[(i - i0) * d_retained];
                 uint8_t* code = codes + i * code_size;
                 PQEncoderGeneric encoder(code, static_cast<int>(nbits));
                 for (size_t m = 0; m < M; m++) {
-                    size_t c = fvec_L2sqr_ny_nearest(
-                            tmp.data(),
-                            yi + subspace_offsets[m],
-                            get_centroids(m),
+                    float dis;
+                    encoder.encode(vspq_kernels::nearest<SL>(
                             subspace_dims[m],
-                            ksub);
-                    encoder.encode(c);
+                            ksub,
+                            yi + subspace_offsets[m],
+                            ct.data() + ksub * subspace_offsets[m],
+                            &dis));
                 }
             }
-        }
+        });
     }
 }
 
@@ -538,18 +591,25 @@ void VariableSubspaceQuantizer::decode(const uint8_t* codes, float* x, size_t n)
 
 void VariableSubspaceQuantizer::compute_distance_table(
         const float* x,
-        float* dis_table) const {
-    std::vector<float> xc(d), y(d_retained);
+        float* dis_table,
+        const float* transposed_centroids) const {
+    std::vector<float> xc(d), y(d_retained), buffer;
+    if (!transposed_centroids) {
+        buffer = get_transposed_centroids();
+        transposed_centroids = buffer.data();
+    }
     fvec_sub(d, x, mean.data(), xc.data());
     project(1, x, y.data());
-    for (size_t m = 0; m < M; m++) {
-        fvec_L2sqr_ny(
-                dis_table + m * ksub,
-                y.data() + subspace_offsets[m],
-                get_centroids(m),
-                subspace_dims[m],
-                ksub);
-    }
+    with_selected_simd_levels<kKernelLevels>([&]<SIMDLevel SL>() {
+        for (size_t m = 0; m < M; m++) {
+            vspq_kernels::l2_table<SL>(
+                    subspace_dims[m],
+                    ksub,
+                    y.data() + subspace_offsets[m],
+                    transposed_centroids + ksub * subspace_offsets[m],
+                    dis_table + m * ksub);
+        }
+    });
     // The dropped components of the query contribute a constant
     if (d_retained < d) {
         float dropped = std::max(

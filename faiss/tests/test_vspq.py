@@ -202,18 +202,35 @@ class TestSIMDLevels(unittest.TestCase):
         index = faiss.index_factory(32, key)
         index.vspq.cost_niter = 1
         index.train(xt)
-        index.add(xb)
         level = faiss.SIMDConfig.get_level()
         if not faiss.SIMDConfig.is_simd_level_available(faiss.SIMDLevel_NONE):
             self.skipTest("this build supports only one SIMD level")
-        D, I = index.search(xq, 10)
+
+        def run():
+            index.reset()
+            index.add(xb)
+            codes = index.sa_encode(xb) if not index.two_stage else None
+            return codes, [index.search(xq, k) for k in (1, 10, 200)]
+
         try:
             faiss.SIMDConfig.set_level(faiss.SIMDLevel_NONE)
-            Dref, Iref = index.search(xq, 10)
+            codes_ref, ref = run()
+            for other in (
+                faiss.SIMDLevel_AVX2,
+                faiss.SIMDLevel_AVX512,
+                faiss.SIMDLevel_ARM_NEON,
+            ):
+                # never select a level that the CPU does not have
+                if not faiss.SIMDConfig.is_simd_level_available(other):
+                    continue
+                faiss.SIMDConfig.set_level(other)
+                codes, res = run()
+                np.testing.assert_array_equal(codes, codes_ref)
+                for (D, I), (Dref, Iref) in zip(res, ref):
+                    np.testing.assert_array_equal(I, Iref)
+                    np.testing.assert_allclose(D, Dref, rtol=1e-4)
         finally:
             faiss.SIMDConfig.set_level(level)
-        np.testing.assert_array_equal(I, Iref)
-        np.testing.assert_allclose(D, Dref, rtol=1e-4)
 
     def test_8bit(self):
         self.do_test("VSPQ12")

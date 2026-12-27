@@ -5,6 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+#include <faiss/impl/FaissAssert.h>
 #include <faiss/impl/vspq/kernels.h>
 
 /* On Apple CPUs, the generic kernels are as fast as NEON intrinsics for
@@ -33,6 +34,22 @@ size_t filter<SIMDLevel::NONE>(
         float threshold);
 
 template <>
+void l2_table<SIMDLevel::NONE>(
+        size_t w,
+        size_t K,
+        const float* x,
+        const float* ct,
+        float* dis);
+
+template <>
+size_t nearest<SIMDLevel::NONE>(
+        size_t w,
+        size_t K,
+        const float* x,
+        const float* ct,
+        float* min_dis);
+
+template <>
 void accumulate<SIMDLevel::ARM_NEON>(
         size_t n,
         const uint8_t* codes,
@@ -52,6 +69,38 @@ size_t filter<SIMDLevel::ARM_NEON>(
         float* dis,
         float threshold) {
     return filter<SIMDLevel::NONE>(n, ofs, dis, threshold);
+}
+
+// simple loops, that the compiler vectorizes
+template <>
+void l2_table<SIMDLevel::ARM_NEON>(
+        size_t w,
+        size_t K,
+        const float* x,
+        const float* ct,
+        float* dis) {
+    l2_table<SIMDLevel::NONE>(w, K, x, ct, dis);
+}
+
+template <>
+size_t nearest<SIMDLevel::ARM_NEON>(
+        size_t w,
+        size_t K,
+        const float* x,
+        const float* ct,
+        float* min_dis) {
+    return nearest<SIMDLevel::NONE>(w, K, x, ct, min_dis);
+}
+
+template <>
+size_t bound_filter<SIMDLevel::ARM_NEON>(
+        size_t,
+        const uint8_t*,
+        size_t,
+        const uint8_t*,
+        uint16_t,
+        uint32_t*) {
+    FAISS_THROW_MSG("not implemented at this SIMD level");
 }
 
 } // namespace faiss::vspq_kernels

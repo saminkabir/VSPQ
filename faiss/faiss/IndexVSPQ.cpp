@@ -439,14 +439,6 @@ void IndexVSPQ::permute_entries(const idx_t* perm) {
 
 namespace {
 
-void compute_table(const IndexVSPQ& index, const float* x, float* table) {
-    if (index.metric_type == METRIC_L2) {
-        index.vspq.compute_distance_table(x, table);
-    } else {
-        index.vspq.compute_inner_prod_table(x, table);
-    }
-}
-
 struct VSPQDistanceComputer : FlatCodesDistanceComputer {
     const IndexVSPQ& index;
     const size_t M, nbits;
@@ -456,6 +448,8 @@ struct VSPQDistanceComputer : FlatCodesDistanceComputer {
     /// codes. With 4 bits, each table is the sum of two of the tables.
     size_t n_byte_tables = 0;
     std::vector<float> pair_table;
+
+    std::vector<float> transposed_centroids;
 
     explicit VSPQDistanceComputer(const IndexVSPQ& index_in)
             : FlatCodesDistanceComputer(
@@ -468,6 +462,9 @@ struct VSPQDistanceComputer : FlatCodesDistanceComputer {
         if (nbits == 8 || nbits == 4) {
             n_byte_tables = code_size;
         }
+        if (index.metric_type == METRIC_L2) {
+            transposed_centroids = index.vspq.get_transposed_centroids();
+        }
         if (nbits == 4) {
             pair_table.resize(n_byte_tables * 256);
         }
@@ -475,7 +472,12 @@ struct VSPQDistanceComputer : FlatCodesDistanceComputer {
 
     void set_query(const float* x) override {
         q = x;
-        compute_table(index, x, table.data());
+        if (index.metric_type == METRIC_L2) {
+            index.vspq.compute_distance_table(
+                    x, table.data(), transposed_centroids.data());
+        } else {
+            index.vspq.compute_inner_prod_table(x, table.data());
+        }
         if (nbits == 4) {
             for (size_t m = 0; m < M; m += 2) {
                 const float* lo = &table[m * 16];
@@ -691,12 +693,72 @@ struct TwoStageDistanceComputer : FlatCodesDistanceComputer {
 /// Vectors are processed in blocks, small enough to stay in L1 cache.
 constexpr size_t kBlock = 256;
 
+/** Look-up tables quantized to 8 bits, such that the sum of the entries is a
+ * lower bound of the distance: a vector whose sum is >= get_threshold(dis) is
+ * at a distance >= dis.
+ *
+ * Differs from the tables of the fast-scan indexes, that approximate the
+ * distances: here the vectors that are left are always compared exactly.
+ */
+struct QuantizedTables {
+    const size_t nt;
+    const float* table;
+    std::vector<float> table_min;
+    float bias = 0;          ///< sum of table_min
+    float scale = 0;         ///< float -> integer
+    float max_threshold = 0; ///< threshold for which the scale was set
+    std::vector<uint8_t> q;
+
+    QuantizedTables(size_t nt_in, const float* table_in)
+            : nt(nt_in), table(table_in), table_min(nt), q(nt * 256) {
+        for (size_t m = 0; m < nt; m++) {
+            table_min[m] =
+                    *std::min_element(table + m * 256, table + (m + 1) * 256);
+            bias += table_min[m];
+        }
+    }
+
+    /// can the quantized tables be used with this threshold? If it is too
+    /// close to the bias, the rounding errors matter.
+    bool is_usable(float threshold) const {
+        return std::isfinite(threshold) &&
+                threshold - bias > 1e-4f * std::abs(threshold);
+    }
+
+    /// set the scale for thresholds up to this one
+    void quantize(float threshold) {
+        max_threshold = threshold;
+        // The entries are rounded down, by 0.5 on average: use enough levels
+        // for this to be small with respect to the threshold. Entries that do
+        // not fit in 8 bits are clipped, the sum is still a lower bound.
+        const float levels = 255 * std::max(4.0f, nt / 16.0f);
+        scale = levels / (threshold - bias);
+        for (size_t m = 0; m < nt; m++) {
+            const float* t = table + m * 256;
+            for (size_t i = 0; i < 256; i++) {
+                q[m * 256 + i] = static_cast<uint8_t>(
+                        std::min((t[i] - table_min[m]) * scale, 255.0f));
+            }
+        }
+    }
+
+    uint16_t get_threshold(float threshold) const {
+        // the margin covers the rounding errors of the float operations
+        float t = (threshold - bias) * scale * (1 + 1e-5f) +
+                2e-6f * threshold * scale;
+        return static_cast<uint16_t>(std::min(std::ceil(t) + 1, 65535.0f));
+    }
+};
+
 /** Scan 4-bit or 8-bit codes with early stopping, with one 256-entry table per
  * code byte.
  *
  * A block of vectors advances by step tables at a time, then the vectors that
  * cannot be results are removed from the block: those whose partial distance
  * plus the smallest possible sum of the other tables is above the threshold.
+ *
+ * With AVX-512 VBMI, most vectors are rejected beforehand with quantized
+ * tables. These are not counted as look-ups.
  *
  * Returns the nb of (byte) table look-ups and adds the nb of vectors visited to
  * ncode.
@@ -725,16 +787,42 @@ size_t scan_early_stop_bytes(
         min_rest[m] = sum * (1 - 1e-5f);
     }
 
+    // step >= nt means that all the tables are read
+    const bool use_bound = vspq_kernels::has_bound_filter<SL>() && step < nt &&
+            !res.sel && ntotal > 4 * kBlock;
+    std::unique_ptr<QuantizedTables> qtables;
+    if (use_bound) {
+        qtables = std::make_unique<QuantizedTables>(nt, table);
+    }
+
     for (size_t i0 = 0; i0 < ntotal; i0 += kBlock) {
         const size_t i1 = std::min(ntotal, i0 + kBlock);
         const uint8_t* codes = index.codes.data() + i0 * index.code_size;
         size_t n = 0;
-        for (size_t i = i0; i < i1; i++) {
-            ofs[n] = static_cast<uint32_t>(i - i0);
-            n += res.is_in_selection(i);
+        // the kernel processes full blocks and reads a bit after their end
+        if (use_bound && i0 + 2 * kBlock <= ntotal &&
+            (ntotal - i1) * nt >= 16 && qtables->is_usable(resi.threshold)) {
+            const float threshold = resi.threshold;
+            if (qtables->max_threshold == 0 ||
+                threshold < 0.95f * qtables->max_threshold) {
+                qtables->quantize(threshold);
+            }
+            n = vspq_kernels::bound_filter<SL>(
+                    kBlock,
+                    codes,
+                    nt,
+                    qtables->q.data(),
+                    qtables->get_threshold(threshold),
+                    ofs);
+            ncode += kBlock;
+        } else {
+            for (size_t i = i0; i < i1; i++) {
+                ofs[n] = static_cast<uint32_t>(i - i0);
+                n += res.is_in_selection(i);
+            }
+            ncode += n;
         }
         std::fill(dis, dis + n, 0.0f);
-        ncode += n;
         for (size_t m0 = 0; m0 < nt && n > 0; m0 += step) {
             const size_t m1 = std::min(nt, m0 + step);
             vspq_kernels::accumulate<SL>(
@@ -959,15 +1047,18 @@ struct Run_search_VSPQ {
                     } else if (one_stage->n_byte_tables > 0) {
                         // nb of codes per byte
                         const size_t nc = 8 / index.vspq.nbits;
-                        size_t n = with_simd_level_256bit([&]<SIMDLevel SL>() {
-                            return scan_early_stop_bytes<SL>(
-                                    index,
-                                    *one_stage,
-                                    (check_interval + nc - 1) / nc,
-                                    res,
-                                    *resi,
-                                    ncode);
-                        });
+                        constexpr int levels = AVAILABLE_SIMD_LEVELS_AVX2_NEON |
+                                (1 << int(SIMDLevel::AVX512));
+                        size_t n = with_selected_simd_levels<levels>(
+                                [&]<SIMDLevel SL>() {
+                                    return scan_early_stop_bytes<SL>(
+                                            index,
+                                            *one_stage,
+                                            (check_interval + nc - 1) / nc,
+                                            res,
+                                            *resi,
+                                            ncode);
+                                });
                         nlookup += n * nc;
                     } else {
                         nlookup += scan_early_stop_generic(
