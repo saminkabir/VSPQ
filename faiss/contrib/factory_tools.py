@@ -37,6 +37,14 @@ def get_code_size(d, indexkey):
     if mo:
         return (int(mo.group(1)) * int(mo.group(2)) + 7) // 8
 
+    mo = re.match("VSPQ(\\d+)ts", indexkey)
+    if mo:
+        return int(mo.group(1))
+
+    mo = re.match("VSPQ(\\d+)(x(\\d+))?$", indexkey)
+    if mo:
+        return (int(mo.group(1)) * int(mo.group(3) or 8) + 7) // 8
+
     mo = re.match("PQ(\\d+)\\+(\\d+)$", indexkey)
     if mo:
         return int(mo.group(1)) + int(mo.group(2))
@@ -178,6 +186,13 @@ def reverse_index_factory(index):
 
     elif isinstance(index, faiss.IndexPQ):
         return f"PQ{index.pq.M}x{index.pq.nbits}"
+
+    elif isinstance(index, faiss.IndexVSPQ):
+        if index.two_stage:
+            key = f"VSPQ{index.M_total}ts{index.get_coarse_M()}"
+            dc = index.coarse.d if index.is_trained else index.d_coarse
+            return f"{key}_{dc}" if dc > 0 else key
+        return f"VSPQ{index.vspq.M}x{index.vspq.nbits}"
 
     elif isinstance(index, faiss.IndexLSH):
         return (

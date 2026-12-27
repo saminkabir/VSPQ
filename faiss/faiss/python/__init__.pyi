@@ -291,6 +291,19 @@ class SearchParametersPreTransform(SearchParameters):
     index_params: SearchParameters | None
     def __init__(self) -> None: ...
 
+class SearchParametersVSPQ(SearchParameters):
+    early_stop: bool
+    check_interval: int
+    k_factor: float
+    def __init__(
+        self,
+        *,
+        sel: IDSelector | None = None,
+        early_stop: bool = True,
+        check_interval: int = 8,
+        k_factor: float = 10,
+    ) -> None: ...
+
 class SearchParametersHNSW(SearchParameters):
     efSearch: int
     check_relative_distance: bool
@@ -951,6 +964,35 @@ class Quantizer:
         self, codes: npt.NDArray[np.uint8]
     ) -> npt.NDArray[np.float32]: ...
 
+class VariableSubspaceQuantizer(Quantizer):
+    M: int  # number of subspaces
+    nbits: int  # bits per subspace
+    ksub: int  # number of centroids per subspace
+
+    Partition_optimal: int
+    Partition_uniform: int
+    Partition_custom: int
+    partition_type: int
+    custom_dims: Int32Vector
+    max_dsub: int
+    cost_points_per_centroid: int
+    cost_niter: int
+    do_pca: bool
+    cp: ClusteringParameters
+    verbose: bool
+
+    # set by training
+    d_retained: int
+    mean: Float32Vector
+    rotation: LinearTransform
+    component_ids: Int32Vector
+    variances: Float32Vector
+    subspace_dims: Int32Vector
+    subspace_offsets: Int32Vector
+    centroids: Float32Vector
+
+    def __init__(self, d: int, M: int, nbits: int = 8) -> None: ...
+
 class ProductQuantizer(Quantizer):
     # Core attributes from C++ struct
     M: int  # number of subquantizers
@@ -1533,6 +1575,43 @@ class IndexPQ(IndexFlatCodes):
     def __init__(
         self, d: int, M: int, nbits: int, metric: MetricType = METRIC_L2
     ) -> None: ...
+
+# Variable-subspace PQ index
+class IndexVSPQ(IndexFlatCodes):
+    vspq: VariableSubspaceQuantizer
+    # one stage
+    early_stop: bool
+    check_interval: int
+    # two stages
+    two_stage: bool
+    M_total: int
+    coarse_M: int
+    d_coarse: int
+    k_factor: float
+    mean: Float32Vector
+    rotation: LinearTransform
+    coarse_ids: Int32Vector
+    coarse: IndexPQFastScan
+
+    def __init__(
+        self,
+        d: int,
+        M: int,
+        nbits: int = 8,
+        metric: MetricType = METRIC_L2,
+        two_stage: bool = False,
+        coarse_M: int = 0,
+        d_coarse: int = 0,
+    ) -> None: ...
+    def get_coarse_M(self) -> int: ...
+    def set_split(self) -> None: ...
+
+class IndexVSPQStats:
+    nq: int
+    ncode: int
+    nlookup: int
+    nrerank: int
+    def reset(self) -> None: ...
 
 # Scalar Quantizer index
 class IndexScalarQuantizer(IndexFlatCodes):
@@ -4719,6 +4798,7 @@ class _SwigGlobals:
     index_factory_verbose: int
     SIMDConfig_scalar_gather: bool
     indexIVFRaBitQSSD_stats: IndexIVFRaBitQSSDStats
+    indexVSPQ_stats: IndexVSPQStats
 
 cvar: _SwigGlobals
 

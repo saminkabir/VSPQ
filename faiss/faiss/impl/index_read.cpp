@@ -75,6 +75,7 @@
 #include <faiss/svs/IndexSVSVamanaLeanVec.h>
 #endif
 #include <faiss/IndexScalarQuantizer.h>
+#include <faiss/IndexVSPQ.h>
 #include <faiss/MetaIndexes.h>
 #include <faiss/VectorTransform.h>
 #include <faiss/impl/EDENQuantizer.h>
@@ -792,6 +793,77 @@ void read_ProductQuantizer(ProductQuantizer* pq, IOReader* f) {
             pq->d,
             pq->ksub,
             pq->d * pq->ksub);
+}
+
+/// check that ids are n distinct values in [0, max)
+static void check_distinct_ids(
+        const std::vector<int>& ids,
+        size_t n,
+        size_t max) {
+    FAISS_THROW_IF_NOT(ids.size() == n);
+    std::vector<bool> seen(max);
+    for (int id : ids) {
+        FAISS_THROW_IF_NOT(id >= 0 && size_t(id) < max);
+        FAISS_THROW_IF_MSG(seen[id], "duplicate component id");
+        seen[id] = true;
+    }
+}
+
+/// set the other fields of a rotation without bias when A was read
+static void set_rotation(LinearTransform& rotation, size_t d_in, size_t d_out) {
+    rotation.d_in = static_cast<int>(d_in);
+    rotation.d_out = static_cast<int>(d_out);
+    rotation.have_bias = false;
+    rotation.is_trained = true;
+    rotation.set_is_orthonormal();
+}
+
+static void read_VariableSubspaceQuantizer(
+        VariableSubspaceQuantizer& vspq,
+        size_t d,
+        bool is_trained,
+        IOReader* f) {
+    vspq.d = d;
+    READ1(vspq.M);
+    READ1(vspq.nbits);
+    READ1(vspq.d_retained);
+    if (d > 0) { // d == 0 is a default-constructed index
+        vspq.set_derived_values();
+    }
+    READVECTOR(vspq.mean);
+    READVECTOR(vspq.rotation.A);
+    READVECTOR(vspq.variances);
+    READVECTOR(vspq.subspace_dims);
+    READVECTOR(vspq.subspace_offsets);
+    READVECTOR(vspq.centroids);
+    if (!is_trained) {
+        return;
+    }
+    FAISS_THROW_IF_NOT(d > 0);
+    size_t d2 = vspq.d_retained;
+    FAISS_THROW_IF_NOT(d2 >= vspq.M && d2 <= d);
+    FAISS_THROW_IF_NOT(vspq.mean.size() == d && vspq.variances.size() == d);
+    if (vspq.do_pca) {
+        FAISS_THROW_IF_NOT(vspq.rotation.A.size() == d * d2);
+    } else {
+        check_distinct_ids(vspq.component_ids, d2, d);
+    }
+    FAISS_THROW_IF_NOT(vspq.centroids.size() == d2 * vspq.ksub);
+    FAISS_THROW_IF_NOT(
+            vspq.subspace_dims.size() == vspq.M &&
+            vspq.subspace_offsets.size() == vspq.M);
+    size_t sum = 0;
+    for (size_t m = 0; m < vspq.M; m++) {
+        int w = vspq.subspace_dims[m], ofs = vspq.subspace_offsets[m];
+        FAISS_THROW_IF_NOT(w >= 1 && ofs >= 0);
+        FAISS_THROW_IF_NOT(size_t(ofs) + size_t(w) <= d2);
+        sum += w;
+    }
+    FAISS_THROW_IF_NOT_MSG(
+            sum == d2, "VSPQ subspaces do not cover the retained components");
+    if (vspq.do_pca) {
+        set_rotation(vspq.rotation, d, d2);
+    }
 }
 
 static void validate_codebooks_size(
@@ -1928,6 +2000,71 @@ std::unique_ptr<Index> read_index_up(IOReader* f, int io_flags) {
             idxp->metric_type = METRIC_L2;
         }
         idx = std::move(idxp);
+    } else if (h == fourcc("IxVS") || h == fourcc("IxV2")) {
+        auto idxvs = std::make_unique<IndexVSPQ>();
+        read_index_header(*idxvs, f);
+        if (h == fourcc("IxV2")) {
+            READ1_BOOL(idxvs->two_stage);
+            READ1(idxvs->M_total);
+            READ1(idxvs->coarse_M);
+            READ1(idxvs->d_coarse);
+            READ1(idxvs->k_factor);
+            READ1_BOOL(idxvs->vspq.do_pca);
+            READVECTOR(idxvs->vspq.component_ids);
+        }
+        read_VariableSubspaceQuantizer(
+                idxvs->vspq, idxvs->d, idxvs->is_trained, f);
+        idxvs->code_size = idxvs->vspq.code_size;
+        if (idxvs->two_stage) {
+            const size_t M2 = idxvs->vspq.M;
+            idxvs->set_split();
+            FAISS_THROW_IF_NOT(idxvs->vspq.M == M2);
+        } else {
+            idxvs->M_total = idxvs->vspq.M;
+        }
+        READ1_BOOL(idxvs->early_stop);
+        READ1(idxvs->check_interval);
+        read_vector(idxvs->codes, f);
+        FAISS_THROW_IF_NOT(
+                idxvs->metric_type == METRIC_L2 ||
+                idxvs->metric_type == METRIC_INNER_PRODUCT);
+        FAISS_THROW_IF_NOT_MSG(
+                idxvs->is_trained || idxvs->ntotal == 0,
+                "IndexVSPQ with ntotal > 0 must be trained");
+        FAISS_THROW_IF_NOT(
+                idxvs->codes.size() ==
+                mul_no_overflow(
+                        (size_t)idxvs->ntotal,
+                        idxvs->code_size,
+                        "IndexVSPQ codes"));
+        if (idxvs->two_stage && idxvs->is_trained) {
+            const size_t d = idxvs->d;
+            READVECTOR(idxvs->mean);
+            READVECTOR(idxvs->rotation.A);
+            READVECTOR(idxvs->coarse_ids);
+            auto sub = read_index_up(f, io_flags);
+            auto coarse = dynamic_cast<IndexPQFastScan*>(sub.get());
+            FAISS_THROW_IF_NOT_MSG(coarse, "expected an IndexPQFastScan");
+            FAISS_THROW_IF_NOT(coarse->is_trained && coarse->nbits == 4);
+            FAISS_THROW_IF_NOT(coarse->M == idxvs->get_coarse_M());
+            FAISS_THROW_IF_NOT(coarse->ntotal == idxvs->ntotal);
+            FAISS_THROW_IF_NOT(coarse->metric_type == idxvs->metric_type);
+            FAISS_THROW_IF_NOT(
+                    coarse->pq.M == coarse->M &&
+                    coarse->pq.d == size_t(coarse->d));
+            FAISS_THROW_IF_NOT(
+                    coarse->ntotal2 >= size_t(coarse->ntotal) &&
+                    coarse->codes.size() >= coarse->ntotal2 / coarse->bbs *
+                                    coarse->get_block_stride());
+            check_distinct_ids(idxvs->coarse_ids, coarse->d, d);
+            FAISS_THROW_IF_NOT(
+                    idxvs->mean.size() == d &&
+                    idxvs->rotation.A.size() == d * d);
+            FAISS_THROW_IF_NOT(!idxvs->vspq.do_pca);
+            set_rotation(idxvs->rotation, d, d);
+            idxvs->coarse = *coarse;
+        }
+        idx = std::move(idxvs);
     } else if (h == fourcc("IxRQ") || h == fourcc("IxRq")) {
         auto idxr = std::make_unique<IndexResidualQuantizer>();
         read_index_header(*idxr, f);

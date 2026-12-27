@@ -50,6 +50,7 @@
 #include <faiss/IndexRowwiseMinMax.h>
 #include <faiss/IndexSQFastScan.h>
 #include <faiss/IndexScalarQuantizer.h>
+#include <faiss/IndexVSPQ.h>
 #include <faiss/VectorTransform.h>
 
 #include <faiss/IndexBinaryFlat.h>
@@ -919,6 +920,22 @@ Index* parse_other_indexes(
         IndexPQ* index_pq = new IndexPQ(d, M, nbit, metric);
         index_pq->do_polysemous_training = sm[3].str() != "np";
         return index_pq;
+    }
+
+    // IndexVSPQ
+    if (match("VSPQ([0-9]+)(x[0-9]+)?")) {
+        int M = std::stoi(sm[1].str());
+        int nbit = mres_to_int(sm[2], 8, 1);
+        return new IndexVSPQ(d, M, nbit, metric);
+    }
+
+    // Two-stage IndexVSPQ: VSPQ{nbytes}ts or
+    // VSPQ{nbytes}ts{coarse_M}[_{d_coarse}]
+    if (match("VSPQ([0-9]+)ts([0-9]+)?(_[0-9]+)?")) {
+        int M = std::stoi(sm[1].str());
+        int coarse_M = mres_to_int(sm[2], 0);
+        int d_coarse = mres_to_int(sm[3], 0, 1);
+        return new IndexVSPQ(d, M, 8, metric, true, coarse_M, d_coarse);
     }
 
     // IndexPQFastScan

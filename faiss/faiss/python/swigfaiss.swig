@@ -92,6 +92,7 @@ typedef uint64_t size_t;
 #include <faiss/IndexPreTransform.h>
 #include <faiss/IndexLSH.h>
 #include <faiss/IndexPQ.h>
+#include <faiss/IndexVSPQ.h>
 #include <faiss/IndexAdditiveQuantizer.h>
 #include <faiss/impl/InvertedListScannerStats.h>
 #include <faiss/IndexIVF.h>
@@ -726,6 +727,12 @@ void gpu_sync_all_devices()
 %include  <faiss/IndexFastScan.h>
 %include  <faiss/IndexAdditiveQuantizerFastScan.h>
 %include  <faiss/IndexPQFastScan.h>
+
+%ignore faiss::VariableSubspaceQuantizer::get_centroids;
+%ignore faiss::train_centered_pca;
+%ignore faiss::center_and_rotate;
+%include  <faiss/impl/VariableSubspaceQuantizer.h>
+%include  <faiss/IndexVSPQ.h>
 %include  <faiss/IndexSQFastScan.h>
 
 // NOTE(matthijs) simd_result_handlers.h uses simd16uint16 which is now a
@@ -994,6 +1001,7 @@ public:
     DOWNCAST ( IndexSQFastScan )
     DOWNCAST ( IndexIVFSQFastScan )
     DOWNCAST ( IndexPQ )
+    DOWNCAST ( IndexVSPQ )
     DOWNCAST ( IndexResidualQuantizer )
     DOWNCAST ( IndexLocalSearchQuantizer )
     DOWNCAST ( IndexResidualQuantizerFastScan )
@@ -1130,6 +1138,7 @@ public:
 %typemap(out) faiss::Quantizer * {
     DOWNCAST (ScalarQuantizer)
     DOWNCAST (ProductQuantizer)
+    DOWNCAST (VariableSubspaceQuantizer)
     DOWNCAST (LocalSearchQuantizer)
     DOWNCAST (ResidualQuantizer)
     DOWNCAST (ProductLocalSearchQuantizer)

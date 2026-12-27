@@ -23,6 +23,7 @@ set(FAISS_SIMD_AVX2_SRC
   impl/scalar_quantizer/sq-avx2.cpp
   impl/approx_topk/avx2.cpp
   impl/binary_hamming/avx2.cpp
+  impl/vspq/kernels-avx2.cpp
   utils/simd_impl/distances_avx2.cpp
   utils/simd_impl/fp16_kernels_avx2.cpp
   utils/hamming_distance/hamming_avx2.cpp
@@ -67,6 +68,7 @@ set(FAISS_SIMD_NEON_SRC
   impl/scalar_quantizer/sq-neon.cpp
   impl/approx_topk/neon.cpp
   impl/binary_hamming/neon.cpp
+  impl/vspq/kernels-neon.cpp
   impl/nndescent/gram-neon.cpp
   impl/pq_code_distance/neon.cpp
   utils/simd_impl/distances_aarch64.cpp
@@ -169,6 +171,7 @@ set(FAISS_SRC
   IndexShards.cpp
   IndexShardsIVF.cpp
   IndexNeuralNetCodec.cpp
+  IndexVSPQ.cpp
   MatrixStats.cpp
   MetaIndexes.cpp
   VectorTransform.cpp
@@ -195,6 +198,8 @@ set(FAISS_SRC
   impl/pipnn/kernels.cpp
   impl/PolysemousTraining.cpp
   impl/ProductQuantizer.cpp
+  impl/VariableSubspaceQuantizer.cpp
+  impl/vspq/kernels-generic.cpp
   impl/pq_code_distance/pq_code_distance-generic.cpp
   impl/pq_code_distance/IVFPQ_QueryTables.cpp
   impl/AdditiveQuantizer.cpp
@@ -321,6 +326,7 @@ set(FAISS_HEADERS
   IndexScalarQuantizer.h
   IndexShards.h
   IndexShardsIVF.h
+  IndexVSPQ.h
   MatrixStats.h
   MetaIndexes.h
   MetricType.h
@@ -370,6 +376,8 @@ set(FAISS_HEADERS
   impl/polysemous_training/dispatch.h
   impl/ProductQuantizer-inl.h
   impl/ProductQuantizer.h
+  impl/VariableSubspaceQuantizer.h
+  impl/vspq/kernels.h
   impl/Quantizer.h
   impl/RaBitQuantizer.h
   impl/RaBitQuantizerMultiBit.h

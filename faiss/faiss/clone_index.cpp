@@ -45,6 +45,7 @@
 #include <faiss/IndexRefine.h>
 #include <faiss/IndexRowwiseMinMax.h>
 #include <faiss/IndexScalarQuantizer.h>
+#include <faiss/IndexVSPQ.h>
 
 #include <faiss/MetaIndexes.h>
 #include <faiss/VectorTransform.h>
@@ -299,6 +300,7 @@ InvertedLists* clone_InvertedLists(const InvertedLists* invlists) {
 
 Index* Cloner::clone_Index(const Index* index) {
     TRYCLONE(IndexPQ, index)
+    TRYCLONE(IndexVSPQ, index)
     TRYCLONE(IndexLSH, index)
 
     // IndexFlat

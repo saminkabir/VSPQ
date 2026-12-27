@@ -29,6 +29,7 @@
 #include <faiss/IndexPreTransform.h>
 #include <faiss/IndexRaBitQ.h>
 #include <faiss/IndexRefine.h>
+#include <faiss/IndexVSPQ.h>
 
 namespace faiss {
 
@@ -217,6 +218,18 @@ std::string reverse_index_factory(const faiss::Index* index) {
                     dynamic_cast<const faiss::IndexPQ*>(index)) {
         return std::string("PQ") + std::to_string(pq_index->pq.M) + "x" +
                 std::to_string(pq_index->pq.nbits);
+    } else if (
+            const faiss::IndexVSPQ* vspq_index =
+                    dynamic_cast<const faiss::IndexVSPQ*>(index)) {
+        if (vspq_index->two_stage) {
+            std::string key = "VSPQ" + std::to_string(vspq_index->M_total) +
+                    "ts" + std::to_string(vspq_index->get_coarse_M());
+            size_t dc = vspq_index->is_trained ? vspq_index->coarse_ids.size()
+                                               : vspq_index->d_coarse;
+            return dc > 0 ? key + "_" + std::to_string(dc) : key;
+        }
+        return "VSPQ" + std::to_string(vspq_index->vspq.M) + "x" +
+                std::to_string(vspq_index->vspq.nbits);
     } else if (
             const faiss::IndexLSH* lsh_index =
                     dynamic_cast<const faiss::IndexLSH*>(index)) {

@@ -69,6 +69,7 @@
 #include <faiss/svs/IndexSVSVamanaLeanVec.h>
 #endif
 #include <faiss/IndexScalarQuantizer.h>
+#include <faiss/IndexVSPQ.h>
 #include <faiss/MetaIndexes.h>
 #include <faiss/VectorTransform.h>
 #include <faiss/impl/EDENQuantizer.h>
@@ -560,6 +561,40 @@ void write_index(const Index* idx, IOWriter* f, int io_flags) {
         WRITE1(idxp->search_type);
         WRITE1(idxp->encode_signs);
         WRITE1(idxp->polysemous_ht);
+    } else if (const IndexVSPQ* idxvs = dynamic_cast<const IndexVSPQ*>(idx)) {
+        const VariableSubspaceQuantizer& vspq = idxvs->vspq;
+        // the first format supports only one stage with PCA
+        const bool v2 = idxvs->two_stage || !vspq.do_pca;
+        uint32_t h = v2 ? fourcc("IxV2") : fourcc("IxVS");
+        WRITE1(h);
+        write_index_header(idx, f);
+        if (v2) {
+            WRITE1(idxvs->two_stage);
+            WRITE1(idxvs->M_total);
+            WRITE1(idxvs->coarse_M);
+            WRITE1(idxvs->d_coarse);
+            WRITE1(idxvs->k_factor);
+            WRITE1(vspq.do_pca);
+            WRITEVECTOR(vspq.component_ids);
+        }
+        WRITE1(vspq.M);
+        WRITE1(vspq.nbits);
+        WRITE1(vspq.d_retained);
+        WRITEVECTOR(vspq.mean);
+        WRITEVECTOR(vspq.rotation.A);
+        WRITEVECTOR(vspq.variances);
+        WRITEVECTOR(vspq.subspace_dims);
+        WRITEVECTOR(vspq.subspace_offsets);
+        WRITEVECTOR(vspq.centroids);
+        WRITE1(idxvs->early_stop);
+        WRITE1(idxvs->check_interval);
+        WRITEVECTOR(idxvs->codes);
+        if (idxvs->two_stage && idxvs->is_trained) {
+            WRITEVECTOR(idxvs->mean);
+            WRITEVECTOR(idxvs->rotation.A);
+            WRITEVECTOR(idxvs->coarse_ids);
+            write_index(&idxvs->coarse, f);
+        }
     } else if (
             const IndexResidualQuantizer* idxr =
                     dynamic_cast<const IndexResidualQuantizer*>(idx)) {
