@@ -1,6 +1,7 @@
 """Run one VSPQ setting on one dataset.
 
 python run_vspq.py --dataset sift --bytes 32 --two_stage --k_factor 20
+python run_vspq.py --dataset sift --bits_per_dim 2 --two_stage
 """
 import argparse
 import time
@@ -8,12 +9,15 @@ import time
 import faiss
 import numpy as np
 
-from data_loader import load_for_faiss
+from data_loader import budget_to_bytes, load_for_faiss
 
 # no abbreviations: --k would be read as --k_factor
 ap = argparse.ArgumentParser(allow_abbrev=False)
 ap.add_argument("--dataset", required=True, help="folder name, e.g. sift")
-ap.add_argument("--bytes", type=int, default=32, help="bytes per vector")
+budget = ap.add_mutually_exclusive_group()
+budget.add_argument("--bytes", type=int, default=32, help="bytes per vector")
+budget.add_argument("--bits_per_dim", type=float,
+                    help="sets the bytes per vector to bits_per_dim * d / 8")
 ap.add_argument("--two_stage", action="store_true")
 ap.add_argument("--coarse_M", type=int, default=0, help="0 = automatic")
 ap.add_argument("--d_coarse", type=int, default=0, help="0 = automatic")
@@ -32,6 +36,8 @@ faiss.omp_set_num_threads(args.threads)
 
 xb, xq, gt = load_for_faiss(args.dataset, args.nq)
 d, k = xb.shape[1], gt.shape[1]
+if args.bits_per_dim is not None:
+    args.bytes = budget_to_bytes(args.bits_per_dim, d)
 
 index = faiss.IndexVSPQ(d, args.bytes, 8, faiss.METRIC_L2, args.two_stage,
                         args.coarse_M, args.d_coarse)

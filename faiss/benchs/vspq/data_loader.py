@@ -24,6 +24,17 @@ def get_data_generic(dataset):
     return xb, xq, gt
 
 
+def budget_to_bytes(bits_per_dim, d):
+    """Bytes per vector for a budget in bits per dimension, rounded down"""
+    nbytes = int(bits_per_dim * d / 8 + 1e-9)
+    if not 1 <= nbytes <= d:
+        raise ValueError(f"{bits_per_dim:g} bits per dimension x {d} dimensions "
+                         f"= {nbytes} bytes, should be between 1 and {d}")
+    print(f"budget: {bits_per_dim:g} bits per dimension x {d} dimensions "
+          f"= {nbytes} bytes per vector")
+    return nbytes
+
+
 def load_for_faiss(dataset, nq=None):
     """Data in the types that Faiss needs.
 

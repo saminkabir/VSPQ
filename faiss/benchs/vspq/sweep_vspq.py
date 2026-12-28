@@ -10,11 +10,14 @@ import time
 import faiss
 import numpy as np
 
-from data_loader import load_for_faiss
+from data_loader import budget_to_bytes, load_for_faiss
 
 ap = argparse.ArgumentParser(allow_abbrev=False)
 ap.add_argument("--dataset", required=True, help="folder name, e.g. sift")
-ap.add_argument("--bytes", type=int, nargs="+", default=[32])
+budget = ap.add_mutually_exclusive_group()
+budget.add_argument("--bytes", type=int, nargs="+", default=[32])
+budget.add_argument("--bits_per_dim", type=float, nargs="+",
+                    help="sets the bytes per vector to bits_per_dim * d / 8")
 ap.add_argument("--exp", nargs="+",
                 default=["baseline", "interval", "kfactor"],
                 help="baseline opq interval kfactor nbits partition split dcoarse")
@@ -29,6 +32,8 @@ args = ap.parse_args()
 
 xb, xq, gt = load_for_faiss(args.dataset, args.nq)
 d, k = xb.shape[1], gt.shape[1]
+if args.bits_per_dim is not None:
+    args.bytes = [budget_to_bytes(b, d) for b in args.bits_per_dim]
 rs = np.random.RandomState(args.seed)
 xt = xb[rs.choice(len(xb), min(len(xb), args.nt), replace=False)]
 SP = faiss.SearchParametersVSPQ
