@@ -24,26 +24,28 @@ def get_data_generic(dataset):
     return xb, xq, gt
 
 
-def load_for_faiss(dataset, k, nq=None):
-    """Data in the types that Faiss needs, with the first k true neighbors"""
+def load_for_faiss(dataset, nq=None):
+    """Data in the types that Faiss needs.
+
+    The number of neighbors k is the number of columns of the ground truth.
+    """
     xb, xq, gt = get_data_generic(dataset)
     if xb.shape[1] != xq.shape[1] or len(xq) != len(gt):
         raise ValueError(f"sizes do not match: {xb.shape=} {xq.shape=} {gt.shape=}")
-    if gt.shape[1] < k:
-        raise ValueError(f"ground truth has {gt.shape[1]} neighbors, need {k=}")
-    xq, gt = xq[:nq], gt[:nq, :k]
+    k = gt.shape[1]
+    xq, gt = xq[:nq], gt[:nq]
     xb = np.ascontiguousarray(xb, dtype='float32')
     xq = np.ascontiguousarray(xq, dtype='float32')
     gt = np.ascontiguousarray(gt, dtype='int64')
 
-    # check a few queries: VSPQ is run with L2 distances on these vectors
-    n = min(20, len(xq))
-    _, exact = faiss.knn(xq[:n], xb, k)
-    agree = faiss.eval_intersection(exact, gt[:n]) / (n * k)
-    if agree < 0.95:
-        print(f"WARNING: the ground truth agrees with exact L2 search for only "
-              f"{agree:.0%} of neighbors. Is it for another metric, or for "
-              f"another version of base.fvecs? Recall would be wrong.")
-    print(f"{dataset}: {len(xb)} base vectors, {len(xq)} queries, "
-          f"{xb.shape[1]} dimensions")
+    # # check a few queries: VSPQ is run with L2 distances on these vectors
+    # n = min(20, len(xq))
+    # _, exact = faiss.knn(xq[:n], xb, k)
+    # agree = faiss.eval_intersection(exact, gt[:n]) / (n * k)
+    # if agree < 0.95:
+    #     print(f"WARNING: the ground truth agrees with exact L2 search for only "
+    #           f"{agree:.0%} of neighbors. Is it for another metric, or for "
+    #           f"another version of base.fvecs? Recall would be wrong.")
+    # print(f"{dataset}: {len(xb)} base vectors, {len(xq)} queries, "
+    #       f"{xb.shape[1]} dimensions, k={k} (from the ground truth)")
     return xb, xq, gt

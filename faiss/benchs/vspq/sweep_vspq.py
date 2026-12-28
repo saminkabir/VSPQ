@@ -12,13 +12,12 @@ import numpy as np
 
 from data_loader import load_for_faiss
 
-ap = argparse.ArgumentParser()
+ap = argparse.ArgumentParser(allow_abbrev=False)
 ap.add_argument("--dataset", required=True, help="folder name, e.g. sift")
 ap.add_argument("--bytes", type=int, nargs="+", default=[32])
 ap.add_argument("--exp", nargs="+",
                 default=["baseline", "interval", "kfactor"],
                 help="baseline opq interval kfactor nbits partition split dcoarse")
-ap.add_argument("--k", type=int, default=10)
 ap.add_argument("--nt", type=int, default=65536)
 ap.add_argument("--nq", type=int, default=None, help="default: all")
 ap.add_argument("--nrun", type=int, default=5)
@@ -28,8 +27,8 @@ ap.add_argument("--out", default="vspq.csv")
 args = ap.parse_args()
 
 
-xb, xq, gt = load_for_faiss(args.dataset, args.k, args.nq)
-d, k = xb.shape[1], args.k
+xb, xq, gt = load_for_faiss(args.dataset, args.nq)
+d, k = xb.shape[1], gt.shape[1]
 rs = np.random.RandomState(args.seed)
 xt = xb[rs.choice(len(xb), min(len(xb), args.nt), replace=False)]
 SP = faiss.SearchParametersVSPQ
@@ -72,7 +71,7 @@ def measure(exp, method, nbytes, index, settings):
         scanned = stats.ncode * index.vspq.M if stats.nlookup else 0
         rows.append({
             "exp": exp, "method": method, "setting": setting,
-            "bytes": nbytes, "seed": args.seed,
+            "bytes": nbytes, "k": k, "seed": args.seed,
             "recall": round(faiss.eval_intersection(I, gt) / gt.size, 4),
             "ms": round(ms, 4), "ms_min": round(min(times), 4),
             "ms_max": round(max(times), 4), "qps": round(1000 / ms, 1),

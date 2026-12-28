@@ -10,10 +10,10 @@ import numpy as np
 
 from data_loader import load_for_faiss
 
-ap = argparse.ArgumentParser()
+# no abbreviations: --k would be read as --k_factor
+ap = argparse.ArgumentParser(allow_abbrev=False)
 ap.add_argument("--dataset", required=True, help="folder name, e.g. sift")
 ap.add_argument("--bytes", type=int, default=32, help="bytes per vector")
-ap.add_argument("--k", type=int, default=10)
 ap.add_argument("--two_stage", action="store_true")
 ap.add_argument("--coarse_M", type=int, default=0, help="0 = automatic")
 ap.add_argument("--d_coarse", type=int, default=0, help="0 = automatic")
@@ -28,8 +28,8 @@ ap.add_argument("--nrun", type=int, default=5)
 ap.add_argument("--save", help="write the index to this file")
 args = ap.parse_args()
 
-xb, xq, gt = load_for_faiss(args.dataset, args.k, args.nq)
-d = xb.shape[1]
+xb, xq, gt = load_for_faiss(args.dataset, args.nq)
+d, k = xb.shape[1], gt.shape[1]
 
 index = faiss.IndexVSPQ(d, args.bytes, 8, faiss.METRIC_L2, args.two_stage,
                         args.coarse_M, args.d_coarse)
@@ -55,12 +55,12 @@ else:
 
 faiss.omp_set_num_threads(args.threads)
 for name, params in settings:
-    index.search(xq, args.k, params=params)  # warm up
+    index.search(xq, k, params=params)  # warm up
     times = []
     for _ in range(args.nrun):
         t = time.perf_counter()
-        _, I = index.search(xq, args.k, params=params)
+        _, I = index.search(xq, k, params=params)
         times.append(time.perf_counter() - t)
     recall = faiss.eval_intersection(I, gt) / gt.size
     qps = len(xq) / np.median(times)
-    print(f"{name:20s} recall@{args.k} {recall:.4f}  QPS {qps:.0f}")
+    print(f"{name:20s} recall@{k} {recall:.4f}  QPS {qps:.0f}")
