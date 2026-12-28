@@ -28,6 +28,8 @@ ap.add_argument("--nrun", type=int, default=5)
 ap.add_argument("--save", help="write the index to this file")
 args = ap.parse_args()
 
+faiss.omp_set_num_threads(args.threads)
+
 xb, xq, gt = load_for_faiss(args.dataset, args.nq)
 d, k = xb.shape[1], gt.shape[1]
 
