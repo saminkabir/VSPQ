@@ -1,0 +1,31 @@
+train 14.5 s, add 13.3 s
+first stage: 20 bytes on 120 components, second stage: 12 bytes
+k_factor=2           recall@100 0.1787  QPS 861
+k_factor=5           recall@100 0.2192  QPS 764
+k_factor=10          recall@100 0.2281  QPS 645
+k_factor=20          recall@100 0.2409  QPS 494
+k_factor=50          recall@100 0.2644  QPS 292
+k_factor=100         recall@100 0.2675  QPS 176
+	Command being timed: "taskset --cpu-list 62-62 python run_vspq.py --dataset seismic1m --bytes 32 --two_stage --k_factor 2 5 10 20 50 100"
+	User time (seconds): 37.35
+	System time (seconds): 5.62
+	Percent of CPU this job got: 62%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:08.38
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2053612
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 126
+	Minor (reclaiming a frame) page faults: 87751
+	Voluntary context switches: 931
+	Involuntary context switches: 511
+	Swaps: 0
+	File system inputs: 1881184
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

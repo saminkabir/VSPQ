@@ -1,0 +1,28 @@
+train 67.1 s, add 8.3 s
+check_interval=2     recall@100 0.7642  QPS 470
+check_interval=4     recall@100 0.7642  QPS 610
+check_interval=8     recall@100 0.7642  QPS 610
+check_interval=16    recall@100 0.7642  QPS 508
+	Command being timed: "taskset --cpu-list 161-161 python run_vspq.py --dataset celeba-resnet-2048-cosine --bytes 64 --check_interval 2 4 8 16"
+	User time (seconds): 79.07
+	System time (seconds): 2.72
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:21.83
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3276912
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 47
+	Minor (reclaiming a frame) page faults: 619209
+	Voluntary context switches: 48
+	Involuntary context switches: 184
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

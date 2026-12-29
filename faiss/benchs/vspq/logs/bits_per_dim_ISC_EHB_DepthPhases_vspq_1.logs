@@ -1,0 +1,32 @@
+budget: 1 bits per dimension x 256 dimensions = 32 bytes per vector
+train 18.8 s, add 8.1 s
+first stage: 20 bytes on 40 components, second stage: 12 bytes
+k_factor=2           recall@100 0.3540  QPS 797
+k_factor=5           recall@100 0.5125  QPS 703
+k_factor=10          recall@100 0.6201  QPS 606
+k_factor=20          recall@100 0.7154  QPS 484
+k_factor=50          recall@100 0.8202  QPS 301
+k_factor=100         recall@100 0.8679  QPS 194
+	Command being timed: "taskset --cpu-list 80-80 python run_vspq.py --dataset ISC_EHB_DepthPhases --bits_per_dim 1 --two_stage --k_factor 2 5 10 20 50 100"
+	User time (seconds): 54.21
+	System time (seconds): 1.53
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:55.75
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2054560
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 26
+	Minor (reclaiming a frame) page faults: 82837
+	Voluntary context switches: 19
+	Involuntary context switches: 109
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

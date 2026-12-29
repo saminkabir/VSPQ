@@ -1,0 +1,32 @@
+budget: 4 bits per dimension x 256 dimensions = 128 bytes per vector
+train 12.0 s, add 8.2 s
+first stage: 82 bytes on 164 components, second stage: 46 bytes
+k_factor=2           recall@100 0.4551  QPS 443
+k_factor=5           recall@100 0.5614  QPS 380
+k_factor=10          recall@100 0.6428  QPS 309
+k_factor=20          recall@100 0.7401  QPS 227
+k_factor=50          recall@100 0.8122  QPS 126
+k_factor=100         recall@100 0.8216  QPS 74
+	Command being timed: "taskset --cpu-list 197-197 python run_vspq.py --dataset Iquique --bits_per_dim 4 --two_stage --k_factor 2 5 10 20 50 100"
+	User time (seconds): 81.67
+	System time (seconds): 0.67
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:22.36
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1210612
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 31
+	Minor (reclaiming a frame) page faults: 118715
+	Voluntary context switches: 19
+	Involuntary context switches: 56
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

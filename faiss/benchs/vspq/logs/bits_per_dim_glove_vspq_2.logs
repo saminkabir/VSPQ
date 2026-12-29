@@ -1,0 +1,32 @@
+budget: 2 bits per dimension x 100 dimensions = 25 bytes per vector
+train 14.4 s, add 20.2 s
+first stage: 16 bytes on 96 components, second stage: 9 bytes
+k_factor=2           recall@20 0.4437  QPS 417
+k_factor=5           recall@20 0.5042  QPS 415
+k_factor=10          recall@20 0.5218  QPS 387
+k_factor=20          recall@20 0.5305  QPS 359
+k_factor=50          recall@20 0.5312  QPS 341
+k_factor=100         recall@20 0.5320  QPS 239
+	Command being timed: "taskset --cpu-list 139-139 python run_vspq.py --dataset glove --bits_per_dim 2 --two_stage --k_factor 2 5 10 20 50 100"
+	User time (seconds): 56.67
+	System time (seconds): 2.13
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:58.83
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 987492
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 3
+	Minor (reclaiming a frame) page faults: 51744
+	Voluntary context switches: 8
+	Involuntary context switches: 148
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

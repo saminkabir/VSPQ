@@ -1,0 +1,28 @@
+train 17.7 s, add 4.8 s
+check_interval=2     recall@100 0.2804  QPS 190
+check_interval=4     recall@100 0.2804  QPS 254
+check_interval=8     recall@100 0.2804  QPS 233
+check_interval=16    recall@100 0.2804  QPS 169
+	Command being timed: "taskset --cpu-list 45-45 python run_vspq.py --dataset word2vec --bytes 16 --check_interval 2 4 8 16"
+	User time (seconds): 141.99
+	System time (seconds): 1.95
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:23.97
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2398868
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 54
+	Minor (reclaiming a frame) page faults: 41661
+	Voluntary context switches: 39
+	Involuntary context switches: 67
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

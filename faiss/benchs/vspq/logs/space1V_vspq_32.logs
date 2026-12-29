@@ -1,0 +1,31 @@
+train 6.5 s, add 5.7 s
+first stage: 20 bytes on 80 components, second stage: 12 bytes
+k_factor=2           recall@100 0.5187  QPS 762
+k_factor=5           recall@100 0.6161  QPS 669
+k_factor=10          recall@100 0.6453  QPS 566
+k_factor=20          recall@100 0.6600  QPS 442
+k_factor=50          recall@100 0.6646  QPS 270
+k_factor=100         recall@100 0.6653  QPS 174
+	Command being timed: "taskset --cpu-list 47-47 python run_vspq.py --dataset space1V --bytes 32 --two_stage --k_factor 2 5 10 20 50 100"
+	User time (seconds): 22.41
+	System time (seconds): 1.02
+	Percent of CPU this job got: 71%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:32.69
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 835700
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 106
+	Minor (reclaiming a frame) page faults: 48784
+	Voluntary context switches: 613
+	Involuntary context switches: 104
+	Swaps: 0
+	File system inputs: 136912
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

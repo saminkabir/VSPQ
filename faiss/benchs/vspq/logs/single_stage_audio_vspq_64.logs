@@ -1,0 +1,28 @@
+train 17.4 s, add 0.6 s
+check_interval=2     recall@20 0.9595  QPS 1034
+check_interval=4     recall@20 0.9595  QPS 1581
+check_interval=8     recall@20 0.9595  QPS 1214
+check_interval=16    recall@20 0.9595  QPS 1327
+	Command being timed: "taskset --cpu-list 143-143 python run_vspq.py --dataset audio --bytes 64 --check_interval 2 4 8 16"
+	User time (seconds): 22.53
+	System time (seconds): 0.37
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:22.90
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 186016
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 17
+	Minor (reclaiming a frame) page faults: 25144
+	Voluntary context switches: 14
+	Involuntary context switches: 33
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

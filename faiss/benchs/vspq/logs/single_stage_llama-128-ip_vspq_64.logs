@@ -1,0 +1,28 @@
+train 10.2 s, add 1.4 s
+check_interval=2     recall@100 0.8712  QPS 227
+check_interval=4     recall@100 0.8712  QPS 285
+check_interval=8     recall@100 0.8712  QPS 316
+check_interval=16    recall@100 0.8712  QPS 298
+	Command being timed: "taskset --cpu-list 135-135 python run_vspq.py --dataset llama-128-ip --bytes 64 --check_interval 2 4 8 16"
+	User time (seconds): 20.44
+	System time (seconds): 0.29
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:20.74
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 308656
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 95
+	Minor (reclaiming a frame) page faults: 25574
+	Voluntary context switches: 80
+	Involuntary context switches: 33
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

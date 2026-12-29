@@ -1,0 +1,31 @@
+train 11.9 s, add 6.0 s
+first stage: 10 bytes on 80 components, second stage: 6 bytes
+k_factor=2           recall@20 0.2812  QPS 742
+k_factor=5           recall@20 0.3322  QPS 723
+k_factor=10          recall@20 0.3533  QPS 687
+k_factor=20          recall@20 0.3570  QPS 629
+k_factor=50          recall@20 0.3598  QPS 520
+k_factor=100         recall@20 0.3618  QPS 406
+	Command being timed: "taskset --cpu-list 73-73 python run_vspq.py --dataset glove --bytes 16 --two_stage --k_factor 2 5 10 20 50 100"
+	User time (seconds): 30.33
+	System time (seconds): 0.75
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:31.09
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 987644
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 3
+	Minor (reclaiming a frame) page faults: 68728
+	Voluntary context switches: 2
+	Involuntary context switches: 47
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,28 @@
+train 277.9 s, add 16.3 s
+check_interval=2     recall@100 0.4771  QPS 337
+check_interval=4     recall@100 0.4771  QPS 405
+check_interval=8     recall@100 0.4771  QPS 376
+check_interval=16    recall@100 0.4771  QPS 262
+	Command being timed: "taskset --cpu-list 4-4 python run_vspq.py --dataset simplewiki-openai-3072-normalized --bytes 16 --check_interval 2 4 8 16"
+	User time (seconds): 295.23
+	System time (seconds): 9.83
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:05.13
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 6300984
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 58
+	Minor (reclaiming a frame) page faults: 2844831
+	Voluntary context switches: 47
+	Involuntary context switches: 881
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,28 @@
+train 13.7 s, add 8.2 s
+check_interval=2     recall@100 0.5398  QPS 39
+check_interval=4     recall@100 0.5398  QPS 61
+check_interval=8     recall@100 0.5398  QPS 70
+check_interval=16    recall@100 0.5398  QPS 74
+	Command being timed: "taskset --cpu-list 169-169 python run_vspq.py --dataset OBST2024 --bytes 64 --check_interval 2 4 8 16"
+	User time (seconds): 150.68
+	System time (seconds): 1.39
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 2:32.11
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2055348
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 45
+	Minor (reclaiming a frame) page faults: 49889
+	Voluntary context switches: 40
+	Involuntary context switches: 80
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

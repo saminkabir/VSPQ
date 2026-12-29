@@ -1,0 +1,31 @@
+train 14.7 s, add 11.8 s
+first stage: 41 bytes on 82 components, second stage: 23 bytes
+k_factor=2           recall@100 0.3727  QPS 369
+k_factor=5           recall@100 0.5333  QPS 342
+k_factor=10          recall@100 0.6487  QPS 323
+k_factor=20          recall@100 0.7529  QPS 265
+k_factor=50          recall@100 0.8693  QPS 174
+k_factor=100         recall@100 0.9252  QPS 116
+	Command being timed: "taskset --cpu-list 125-125 python run_vspq.py --dataset ISC_EHB_DepthPhases --bytes 64 --two_stage --k_factor 2 5 10 20 50 100"
+	User time (seconds): 75.43
+	System time (seconds): 1.51
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:16.96
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2055036
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 30
+	Minor (reclaiming a frame) page faults: 102002
+	Voluntary context switches: 26
+	Involuntary context switches: 89
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

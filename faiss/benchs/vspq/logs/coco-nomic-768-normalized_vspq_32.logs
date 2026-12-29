@@ -1,0 +1,31 @@
+train 45.0 s, add 6.7 s
+first stage: 20 bytes on 160 components, second stage: 12 bytes
+k_factor=2           recall@100 0.0105  QPS 2141
+k_factor=5           recall@100 0.0126  QPS 1500
+k_factor=10          recall@100 0.0144  QPS 1015
+k_factor=20          recall@100 0.0148  QPS 625
+k_factor=50          recall@100 0.0152  QPS 297
+k_factor=100         recall@100 0.0152  QPS 160
+	Command being timed: "taskset --cpu-list 46-46 python run_vspq.py --dataset coco-nomic-768-normalized --bytes 32 --two_stage --k_factor 2 5 10 20 50 100"
+	User time (seconds): 59.95
+	System time (seconds): 2.09
+	Percent of CPU this job got: 85%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:12.78
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1745420
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 95
+	Minor (reclaiming a frame) page faults: 174272
+	Voluntary context switches: 1482
+	Involuntary context switches: 327
+	Swaps: 0
+	File system inputs: 826648
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -1,0 +1,32 @@
+budget: 4 bits per dimension x 256 dimensions = 128 bytes per vector
+train 14.3 s, add 5.1 s
+first stage: 82 bytes on 164 components, second stage: 46 bytes
+k_factor=2           recall@100 0.5151  QPS 579
+k_factor=5           recall@100 0.3644  QPS 452
+k_factor=10          recall@100 0.2790  QPS 329
+k_factor=20          recall@100 0.3982  QPS 216
+k_factor=50          recall@100 0.4465  QPS 109
+k_factor=100         recall@100 0.4443  QPS 60
+	Command being timed: "taskset --cpu-list 176-176 python run_vspq.py --dataset nytimes --bits_per_dim 4 --two_stage --k_factor 2 5 10 20 50 100"
+	User time (seconds): 42.02
+	System time (seconds): 0.70
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:42.73
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 631616
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 58
+	Minor (reclaiming a frame) page faults: 89292
+	Voluntary context switches: 41
+	Involuntary context switches: 39
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
